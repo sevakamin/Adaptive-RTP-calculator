@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RTP Population Split Calculator v5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f7f5f0;--surface:#ffffff;--border:#e2ddd6;--text:#1a1816;--dim:#4a4540;--muted:#9a9490;--accent:#2d6a4f;--accent2:#40916c;--accent-light:#d8f3dc;--cold:#E24B4A;--cold-light:#FCEBEB;--cold-dark:#791F1F;--normal:#378ADD;--normal-light:#E6F1FB;--normal-dark:#0C447C;--recovery:#1D9E75;--recovery-light:#E1F5EE;--recovery-dark:#0F6E56;--warn:#e76f51;--warn-light:#fde8e1;--mono:'JetBrains Mono',monospace;--sans:'Inter',sans-serif;--serif:'Playfair Display',serif;}
+[data-theme="dark"]{--bg:#141210;--surface:#1e1c18;--border:#2e2c28;--text:#f0ede8;--dim:#c8c4be;--muted:#706c66;--accent:#52b788;--accent2:#74c69d;--accent-light:#1a3328;--cold-light:#2e1414;--normal-light:#0e1e30;--recovery-light:#0a2318;--warn-light:#2e1f14;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;}
+.app{max-width:900px;margin:0 auto;padding:2rem 1.5rem 4rem;}
+.header{margin-bottom:2rem;display:flex;justify-content:space-between;align-items:flex-start;}
+.eyebrow{font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:6px;}
+h1{font-family:var(--serif);font-size:28px;font-weight:600;}
+.subtitle{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.6;}
+.theme-btn{background:none;border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-size:12px;color:var(--muted);cursor:pointer;font-family:var(--sans);flex-shrink:0;}
+.theme-btn:hover{border-color:var(--accent);color:var(--accent);}
+.section-label{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;}
+.section{margin-bottom:2rem;}
+.slider-row{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.slider-row label{font-size:13px;color:var(--dim);min-width:220px;}
+.slider-row input[type=range]{flex:1;accent-color:var(--accent);}
+.slider-val{font-size:13px;font-weight:500;font-family:var(--mono);min-width:56px;text-align:right;color:var(--text);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.trigger-card{border-radius:10px;padding:14px 16px;border:1px solid var(--border);background:var(--surface);}
+.trigger-card.cold{border-color:var(--cold);background:var(--cold-light);}
+.trigger-card.recovery{border-color:var(--recovery);background:var(--recovery-light);}
+.trigger-title{font-size:12px;font-weight:500;margin-bottom:10px;}
+.trigger-title.cold{color:var(--cold-dark);}
+.trigger-title.recovery{color:var(--recovery-dark);}
+.trigger-row{display:flex;align-items:center;gap:10px;}
+.trigger-row label{font-size:12px;color:var(--muted);min-width:90px;}
+.trigger-row input[type=range]{flex:1;accent-color:var(--accent);}
+.run-btn{width:100%;padding:12px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:500;cursor:pointer;font-family:var(--sans);margin-bottom:2rem;transition:background .15s;}
+.run-btn:hover{background:var(--accent2);}
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1.5rem;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+.kpi.cold{border-color:var(--cold);}
+.kpi.normal{border-color:var(--normal);}
+.kpi.recovery{border-color:var(--recovery);}
+.kpi-label{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:6px;}
+.kpi-label.cold{color:var(--cold-dark);}
+.kpi-label.normal{color:var(--normal-dark);}
+.kpi-label.recovery{color:var(--recovery-dark);}
+.kpi-value{font-family:var(--mono);font-size:26px;font-weight:500;}
+.kpi-value.cold{color:var(--cold);}
+.kpi-value.normal{color:var(--normal);}
+.kpi-value.recovery{color:var(--recovery);}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:4px;}
+.pop-bar{border-radius:6px;overflow:hidden;height:24px;display:flex;margin-bottom:2rem;}
+.pop-seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;transition:width .5s;overflow:hidden;white-space:nowrap;}
+.divider{border:none;border-top:1px solid var(--border);margin:2rem 0;}
+.hit-freq-note{font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:1.5rem;font-family:var(--mono);}
+.presets-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.5rem;}
+.preset-btn{border:1.5px solid var(--border);border-radius:10px;padding:14px;cursor:pointer;background:var(--surface);text-align:left;transition:all .15s;font-family:var(--sans);}
+.preset-btn:hover{border-color:var(--accent);}
+.preset-btn.active.conservative{border-color:var(--normal);background:var(--normal-light);}
+.preset-btn.active.balanced{border-color:var(--accent);background:var(--accent-light);}
+.preset-btn.active.aggressive{border-color:var(--cold);background:var(--cold-light);}
+.preset-name{font-size:13px;font-weight:500;color:var(--text);margin-bottom:4px;}
+.preset-desc{font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:8px;}
+.preset-tag{display:inline-block;font-size:10px;font-weight:500;padding:2px 7px;border-radius:4px;margin-bottom:6px;}
+.tag-conservative{background:var(--normal-light);color:var(--normal-dark);}
+.tag-balanced{background:var(--accent-light);color:var(--recovery-dark);}
+.tag-aggressive{background:var(--cold-light);color:var(--cold-dark);}
+.spread-panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:1.5rem;}
+.spread-title{font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;}
+.spread-subtitle{font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5;}
+.spread-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+.spread-row label{font-size:13px;color:var(--dim);min-width:240px;}
+.spread-row input[type=range]{flex:1;accent-color:var(--accent);}
+.spread-val{font-size:13px;font-weight:500;font-family:var(--mono);min-width:56px;text-align:right;color:var(--text);}
+.rtp-output{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;}
+.rtp-card{border-radius:10px;padding:14px 16px;text-align:center;border:1px solid var(--border);}
+.rtp-card.cold{background:var(--cold-light);border-color:var(--cold);}
+.rtp-card.normal{background:var(--normal-light);border-color:var(--normal);}
+.rtp-card.recovery{background:var(--recovery-light);border-color:var(--recovery);}
+.rtp-card-label{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;}
+.rtp-card-label.cold{color:var(--cold-dark);}
+.rtp-card-label.normal{color:var(--normal-dark);}
+.rtp-card-label.recovery{color:var(--recovery-dark);}
+.rtp-card-value{font-family:var(--mono);font-size:22px;font-weight:500;}
+.rtp-card-value.cold{color:var(--cold);}
+.rtp-card-value.normal{color:var(--normal);}
+.rtp-card-value.recovery{color:var(--recovery);}
+.rtp-card-note{font-size:10px;color:var(--muted);margin-top:4px;}
+.verdict{border-radius:8px;padding:14px 18px;font-size:13px;line-height:1.6;margin-top:1rem;}
+.verdict.ok{background:var(--recovery-light);color:var(--recovery-dark);border:1px solid var(--recovery);}
+.verdict.warn{background:var(--cold-light);color:var(--cold-dark);border:1px solid var(--cold);}
+.check-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:1.5rem;}
+.check-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;}
+.check-label{font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;}
+.check-value{font-family:var(--mono);font-size:20px;font-weight:500;}
+.check-value.ok{color:var(--recovery);}
+.check-value.warn{color:var(--cold);}
+.math-note{font-size:11px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-top:10px;font-family:var(--mono);line-height:1.8;}
+.charts-section{margin-top:2rem;}
+.chart-tabs{display:flex;gap:8px;margin-bottom:1rem;}
+.chart-tab{background:none;border:1px solid var(--border);border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;color:var(--muted);font-family:var(--sans);transition:all .15s;}
+.chart-tab:hover{border-color:var(--accent);color:var(--accent);}
+.chart-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.chart-panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;display:none;}
+.chart-panel.visible{display:block;}
+.chart-title{font-size:13px;font-weight:500;color:var(--text);margin-bottom:4px;}
+.chart-note{font-size:11px;color:var(--muted);margin-bottom:16px;line-height:1.5;}
+.chart-wrap{position:relative;width:100%;height:300px;}
+.chart-wrap-sm{position:relative;width:100%;height:60px;margin-top:12px;}
+.legend-row{display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.respin-btn{background:none;border:1px solid var(--border);border-radius:6px;padding:5px 12px;font-size:11px;cursor:pointer;color:var(--muted);font-family:var(--sans);margin-left:auto;flex-shrink:0;}
+.respin-btn:hover{border-color:var(--accent);color:var(--accent);}
+.chart-header{display:flex;align-items:flex-start;gap:12px;margin-bottom:4px;}
+.no-solver-note{font-size:13px;color:var(--muted);padding:40px;text-align:center;border:1px dashed var(--border);border-radius:8px;}
+#results{display:none;}
+.source-tabs{display:flex;gap:8px;margin-bottom:1rem;}
+.source-tab{background:none;border:1px solid var(--border);border-radius:6px;padding:7px 16px;font-size:13px;cursor:pointer;color:var(--muted);font-family:var(--sans);transition:all .15s;}
+.source-tab:hover{border-color:var(--accent);color:var(--accent);}
+.source-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.upload-box{border:1.5px dashed var(--border);border-radius:10px;padding:2rem;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface);}
+.upload-box:hover{border-color:var(--accent);}
+.upload-box.drag{border-color:var(--accent);background:var(--accent-light);}
+.upload-icon{font-size:28px;margin-bottom:10px;}
+.upload-title{font-size:14px;font-weight:500;margin-bottom:6px;}
+.upload-sub{font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:12px;}
+.upload-chips{display:flex;gap:6px;justify-content:center;}
+.chip{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:3px 8px;font-size:11px;font-family:var(--mono);color:var(--muted);}
+.upload-status{border-radius:8px;padding:12px 16px;font-size:13px;line-height:1.6;font-family:var(--mono);}
+.upload-status.ok{background:var(--recovery-light);color:var(--recovery-dark);border:1px solid var(--recovery);}
+.upload-status.error{background:var(--cold-light);color:var(--cold-dark);border:1px solid var(--cold);}
+.upload-status.info{background:var(--normal-light);color:var(--normal-dark);border:1px solid var(--normal);}
+.rec-section-label{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;margin-top:1.5rem;}
+.rec-summary{background:var(--normal-light);border:1px solid var(--normal);border-radius:10px;padding:14px 18px;margin-bottom:1.5rem;font-size:13px;color:var(--normal-dark);line-height:1.7;}
+.rec-summary strong{font-family:var(--mono);}
+.rec-profiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1rem;}
+.rec-card{border-radius:10px;border:1px solid var(--border);background:var(--surface);padding:16px;cursor:pointer;transition:all .15s;}
+.rec-card:hover{border-color:var(--accent);}
+.rec-card.selected{border-width:2px;}
+.rec-card.selected.c{border-color:var(--normal);}
+.rec-card.selected.b{border-color:var(--accent);}
+.rec-card.selected.a{border-color:var(--cold);}
+.rec-tag{display:inline-block;font-size:10px;font-weight:500;padding:2px 8px;border-radius:4px;margin-bottom:8px;}
+.rec-tag.c{background:var(--normal-light);color:var(--normal-dark);}
+.rec-tag.b{background:var(--accent-light);color:var(--recovery-dark);}
+.rec-tag.a{background:var(--cold-light);color:var(--cold-dark);}
+.rec-profile-name{font-size:13px;font-weight:500;margin-bottom:10px;}
+.rec-rtp-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.rec-rtp-row:last-of-type{border-bottom:none;}
+.rec-rtp-label{color:var(--muted);}
+.rec-rtp-val{font-family:var(--mono);font-weight:500;}
+.rec-rtp-val.cold{color:var(--cold);}
+.rec-rtp-val.normal{color:var(--normal);}
+.rec-rtp-val.recovery{color:var(--recovery);}
+.rec-rtp-val.ok{color:var(--recovery);}
+.rec-blend-row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;}
+.rec-blend-label{color:var(--muted);}
+.rec-blend-val{font-family:var(--mono);font-size:12px;font-weight:500;}
+.rec-reg-note{font-size:11px;margin-top:10px;padding:7px 10px;border-radius:6px;line-height:1.5;}
+.rec-reg-note.low{background:var(--recovery-light);color:var(--recovery-dark);}
+.rec-reg-note.mid{background:#fef9ec;color:#7c4f0a;}
+.rec-reg-note.high{background:var(--cold-light);color:var(--cold-dark);}
+[data-theme="dark"] .rec-reg-note.mid{background:#2a2010;color:#e0a040;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div>
+      <div class="eyebrow">Game math design</div>
+      <h1>RTP Population Split Calculator</h1>
+      <p class="subtitle">Simulate your player population, set the spread, solve all three RTPs,<br>and visualise session behaviour and population distribution.</p>
+    </div>
+    <button class="theme-btn" onclick="toggleTheme()">Toggle theme</button>
+  </div>
+
+  <!-- STEP 1: DATA SOURCE -->
+  <div class="section">
+    <div class="section-label">Step 1 — data source</div>
+    <div class="source-tabs">
+      <button class="source-tab active" id="stab-synthetic" onclick="setSource('synthetic')">Synthetic simulation</button>
+      <button class="source-tab" id="stab-real" onclick="setSource('real')">Upload real data</button>
+    </div>
+    <div id="source-synthetic">
+      <!-- synthetic params shown below -->
+    </div>
+    <div id="source-real" style="display:none">
+      <div class="upload-box" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">📂</div>
+        <div class="upload-title">Drop your rounds file</div>
+        <div class="upload-sub">
+          <strong>Accepted formats:</strong> CSV, XLSX, XLS<br>
+          <strong>Required columns:</strong><br>
+          &nbsp;• <code>RoundID</code> — unique ID per spin (any format, used for ordering)<br>
+          &nbsp;• <code>WinOdd</code> — win multiplier per spin as a number (0 = loss, 2.5 = win of 2.5× bet)<br>
+          <strong>Assumptions:</strong> fixed bet amount, one row = one spin, rows are in play order<br>
+          <strong>Session grouping:</strong> consecutive rows are grouped into sessions using the session length slider — there is no session ID column needed<br>
+          Column names are case-insensitive. Extra columns are ignored.
+        </div>
+        <div class="upload-chips"><span class="chip">CSV</span><span class="chip">XLSX</span><span class="chip">XLS</span></div>
+      </div>
+      <div id="uploadStatus" class="upload-status" style="display:none"></div>
+      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFile(event)">
+    </div>
+  </div>
+
+  <!-- STEP 2: GAME PARAMETERS — shown for synthetic; target RTP hidden for real -->
+  <div class="section">
+    <div class="section-label">Step 2 — game parameters</div>
+    <div id="syntheticOnlyParams">
+      <div class="slider-row"><label>Target blended RTP</label><input type="range" id="targetRtp" min="88" max="99" step="0.5" value="96"><span class="slider-val" id="targetRtpVal">96.0%</span></div>
+      <div class="slider-row"><label>Avg win size (×bet)</label><input type="range" id="volatility" min="2" max="20" step="0.1" value="5.3"><span class="slider-val" id="volatilityVal">5.3×</span></div>
+    </div>
+    <div class="slider-row"><label>Avg session length (spins)</label><input type="range" id="sessionLen" min="30" max="1000" step="10" value="80"><span class="slider-val" id="sessionLenVal">80</span></div>
+    <div class="slider-row"><label>Min spins before state switch</label><input type="range" id="minSpins" min="0" max="100" step="1" value="33"><span class="slider-val" id="minSpinsVal">33</span></div>
+    <div class="hit-freq-note" id="hitFreqNote">Hit frequency: 18.1%  |  1 win every ~5.5 spins</div>
+  </div>
+
+  <!-- STEP 3: TRIGGER THRESHOLDS -->
+  <div class="section">
+    <div class="section-label">Step 3 — state trigger thresholds</div>
+    <div class="grid2">
+      <div class="trigger-card cold"><div class="trigger-title cold">Cold state trigger</div><div class="trigger-row"><label>Player up ≥</label><input type="range" id="coldTrigger" min="5" max="50" step="1" value="15"><span class="slider-val" id="coldTriggerVal">+15%</span></div></div>
+      <div class="trigger-card recovery"><div class="trigger-title recovery">Recovery state trigger</div><div class="trigger-row"><label>Player down ≥</label><input type="range" id="recoveryTrigger" min="10" max="60" step="1" value="25"><span class="slider-val" id="recoveryTriggerVal">-25%</span></div></div>
+    </div>
+  </div>
+
+  <button class="run-btn" id="mainRunBtn" onclick="mainRun()">Simulate 50,000 sessions</button>
+
+  <div id="results">
+    <div class="section-label">Simulated population split</div>
+    <div class="kpi-grid">
+      <div class="kpi cold"><div class="kpi-label cold">Cold spins</div><div class="kpi-value cold" id="coldPct">—</div><div class="kpi-sub" id="coldSpins">—</div></div>
+      <div class="kpi normal"><div class="kpi-label normal">Normal spins</div><div class="kpi-value normal" id="normalPct">—</div><div class="kpi-sub" id="normalSpins">—</div></div>
+      <div class="kpi recovery"><div class="kpi-label recovery">Recovery spins</div><div class="kpi-value recovery" id="recoveryPct">—</div><div class="kpi-sub" id="recoverySpins">—</div></div>
+    </div>
+    <div class="pop-bar">
+      <div class="pop-seg" id="barCold" style="background:#E24B4A;color:#fff;width:7%"></div>
+      <div class="pop-seg" id="barNormal" style="background:#378ADD;color:#fff;width:79%">Normal</div>
+      <div class="pop-seg" id="barRecovery" style="background:#1D9E75;color:#fff;width:14%"></div>
+    </div>
+
+    <!-- auto recommendation — shown after real data upload -->
+    <div id="recommendationPanel" style="display:none"></div>
+
+    <div class="divider"></div>
+    <div class="section-label">Step 1 — choose a profile</div>
+    <div class="presets-row">
+      <div class="preset-btn conservative" id="preset-conservative" onclick="applyPreset('conservative')">
+        <span class="preset-tag tag-conservative">Conservative</span>
+        <div class="preset-name">Low spread</div>
+        <div class="preset-desc">Subtle adaptation. Harder to detect statistically.</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="pv-conservative">Cold −1.5% / Recovery +1.5%</div>
+      </div>
+      <div class="preset-btn balanced" id="preset-balanced" onclick="applyPreset('balanced')">
+        <span class="preset-tag tag-balanced">Balanced</span>
+        <div class="preset-name">Medium spread</div>
+        <div class="preset-desc">Meaningful retention with acceptable margin protection.</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="pv-balanced">Cold −3% / Recovery +2.5%</div>
+      </div>
+      <div class="preset-btn aggressive" id="preset-aggressive" onclick="applyPreset('aggressive')">
+        <span class="preset-tag tag-aggressive">Aggressive</span>
+        <div class="preset-name">Wide spread</div>
+        <div class="preset-desc">Maximum effect. Higher detectability risk.</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="pv-aggressive">Cold −5% / Recovery +3.5%</div>
+      </div>
+    </div>
+
+    <div class="section-label">Step 2 — fine-tune the spread</div>
+    <div class="spread-panel">
+      <div class="spread-title">Spread from Normal RTP</div>
+      <div class="spread-subtitle">Normal RTP is the unknown (X). Cold and Recovery are offsets from X. All three solved simultaneously from your P values.</div>
+      <div class="spread-row"><label>Cold suppression — below Normal</label><input type="range" id="coldSpread" min="0.5" max="8" step="0.1" value="3" oninput="onSpreadChange()"><span class="spread-val" id="coldSpreadVal">−3.0%</span></div>
+      <div class="spread-row"><label>Recovery boost — above Normal</label><input type="range" id="recovSpread" min="0.5" max="5" step="0.1" value="2.5" oninput="onSpreadChange()"><span class="spread-val" id="recovSpreadVal">+2.5%</span></div>
+      <div class="rtp-output">
+        <div class="rtp-card cold"><div class="rtp-card-label cold">Cold RTP</div><div class="rtp-card-value cold" id="outCold">—</div><div class="rtp-card-note" id="outColdNote">—</div></div>
+        <div class="rtp-card normal"><div class="rtp-card-label normal">Normal RTP</div><div class="rtp-card-value normal" id="outNormal">—</div><div class="rtp-card-note">solved value (X)</div></div>
+        <div class="rtp-card recovery"><div class="rtp-card-label recovery">Recovery RTP</div><div class="rtp-card-value recovery" id="outRecovery">—</div><div class="rtp-card-note" id="outRecoveryNote">—</div></div>
+      </div>
+      <div class="math-note" id="mathNote">—</div>
+      <div id="verdictBox"></div>
+      <div class="check-grid">
+        <div class="check-card"><div class="check-label">Target RTP</div><div class="check-value" id="targetRtpDisplay">—</div></div>
+        <div class="check-card"><div class="check-label">Blended RTP</div><div class="check-value" id="blendedRtp">—</div></div>
+        <div class="check-card"><div class="check-label">Delta</div><div class="check-value" id="rtpDelta">—</div></div>
+        <div class="check-card"><div class="check-label">Sessions bust-out</div><div class="check-value" id="bustOut">—</div></div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="charts-section">
+      <div class="divider"></div>
+      <div class="section-label">Behaviour charts</div>
+      <div class="chart-tabs">
+        <button class="chart-tab active" id="ctab-session" onclick="switchTab('session')">Single session example</button>
+        <button class="chart-tab" id="ctab-population" onclick="switchTab('population')">Population distribution</button>
+      </div>
+
+      <div class="chart-panel visible" id="tab-session">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Single player session — net position &amp; active RTP over spins</div>
+            <div class="chart-note">Blue area = net position (left axis). Dots = active RTP at each spin — only your three solved RTP values appear on the right axis. Set your spread above first to see exact RTP values.</div>
+          </div>
+          <button class="respin-btn" onclick="drawSessionChart()">New session</button>
+        </div>
+        <div id="sessionChartArea"></div>
+        <div class="legend-row">
+          <div class="legend-item"><div class="legend-dot" style="background:#E24B4A"></div>Cold RTP active</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Normal RTP active</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div>Recovery RTP active</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(37,99,235,0.5)"></div>Net position</div>
+        </div>
+      </div>
+
+      <div class="chart-panel" id="tab-population">
+        <div class="chart-title">Population distribution — state % by spin depth</div>
+        <div class="chart-note">At each spin number across all 50,000 sessions, what % of players were in Cold / Normal / Recovery. The first block is all Normal (locked by min spin gate). After that Cold and Recovery appear.</div>
+        <div class="chart-wrap" style="height:340px"><canvas id="popDistChart"></canvas></div>
+        <div class="legend-row">
+          <div class="legend-item"><div class="legend-dot" style="background:#E24B4A"></div>Cold</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Normal</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div>Recovery</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+let simData = null;
+let sessionChartInst = null;
+let stateBarInst = null;
+let popDistInst = null;
+let solvedRtps = null;
+
+function toggleTheme() {
+  const d = document.documentElement;
+  d.setAttribute('data-theme', d.getAttribute('data-theme') === 'dark' ? '' : 'dark');
+  if (simData) { drawSessionChart(); drawPopChart(); }
+}
+
+function updateHitFreq() {
+  const rtp = parseFloat(document.getElementById('targetRtp').value)/100;
+  const avg = parseFloat(document.getElementById('volatility').value);
+  document.getElementById('hitFreqNote').textContent = 'Hit frequency: '+(rtp/avg*100).toFixed(1)+'%   |   1 win every ~'+(avg/rtp).toFixed(1)+' spins';
+}
+
+function initSlider(id, fmt) {
+  document.getElementById(id).addEventListener('input', function() {
+    document.getElementById(id+'Val').textContent = fmt(parseFloat(this.value));
+    updateHitFreq();
+  });
+}
+initSlider('targetRtp', v => v.toFixed(1)+'%');
+initSlider('volatility', v => v.toFixed(1)+'×');
+initSlider('sessionLen', v => Math.round(v).toString());
+initSlider('minSpins',   v => Math.round(v).toString());
+document.getElementById('coldTrigger').addEventListener('input', function(){ document.getElementById('coldTriggerVal').textContent='+'+this.value+'%'; });
+document.getElementById('recoveryTrigger').addEventListener('input', function(){ document.getElementById('recoveryTriggerVal').textContent='-'+this.value+'%'; });
+
+function getState(spin, wagered, won, minSpins, coldTrig, recovTrig) {
+  if (spin < minSpins || wagered===0) return 'NORMAL';
+  const r = (won-wagered)/wagered;
+  if (r > coldTrig) return 'COLD';
+  if (r < -recovTrig) return 'RECOVERY';
+  return 'NORMAL';
+}
+
+function runSim() {
+  const targetRtp  = parseFloat(document.getElementById('targetRtp').value)/100;
+  const avgWin     = parseFloat(document.getElementById('volatility').value);
+  const sessionLen = parseInt(document.getElementById('sessionLen').value);
+  const minSpins   = parseInt(document.getElementById('minSpins').value);
+  const coldTrig   = parseFloat(document.getElementById('coldTrigger').value)/100;
+  const recovTrig  = parseFloat(document.getElementById('recoveryTrigger').value)/100;
+  const hitFreq    = targetRtp/avgWin;
+  const SESSIONS   = 50000;
+  const depthBuckets = 120;
+
+  let coldSpins=0, normalSpins=0, recovSpins=0, totalSpins=0, bustOuts=0;
+  const depthCold=new Float32Array(depthBuckets), depthNormal=new Float32Array(depthBuckets), depthRecov=new Float32Array(depthBuckets), depthCount=new Float32Array(depthBuckets);
+
+  for (let s=0; s<SESSIONS; s++) {
+    let wagered=0, won=0;
+    const len = Math.max(30, Math.round(sessionLen*(0.5+Math.random())));
+    for (let spin=0; spin<len; spin++) {
+      wagered++; totalSpins++;
+      const state = getState(spin, wagered, won, minSpins, coldTrig, recovTrig);
+      if (state==='COLD'){ coldSpins++; if(spin<depthBuckets){depthCold[spin]++;depthCount[spin]++;} }
+      else if(state==='RECOVERY'){ recovSpins++; if(spin<depthBuckets){depthRecov[spin]++;depthCount[spin]++;} }
+      else{ normalSpins++; if(spin<depthBuckets){depthNormal[spin]++;depthCount[spin]++;} }
+      if (Math.random()<hitFreq) won+=avgWin;
+    }
+    if (won<wagered*0.5) bustOuts++;
+  }
+
+  const coldP=coldSpins/totalSpins, normalP=normalSpins/totalSpins, recovP=recovSpins/totalSpins;
+  simData = { coldP, normalP, recovP, totalSpins, SESSIONS, bustOuts, targetRtp, avgWin, hitFreq, sessionLen, minSpins, coldTrig, recovTrig, depthCold, depthNormal, depthRecov, depthCount, depthBuckets };
+  populateResults(coldP, normalP, recovP, coldSpins, normalSpins, recovSpins, bustOuts, SESSIONS, targetRtp);
+}
+
+function solveX(target,coldP,normalP,recovP,cs,rs){ return target+coldP*cs-recovP*rs; }
+
+function onSpreadChange() {
+  if (!simData) return;
+  const cs = parseFloat(document.getElementById('coldSpread').value);
+  const rs = parseFloat(document.getElementById('recovSpread').value);
+  document.getElementById('coldSpreadVal').textContent='−'+cs.toFixed(1)+'%';
+  document.getElementById('recovSpreadVal').textContent='+'+rs.toFixed(1)+'%';
+
+  const target=simData.targetRtp*100;
+  const X=solveX(target,simData.coldP,simData.normalP,simData.recovP,cs,rs);
+  const cold=X-cs, recov=X+rs;
+  const valid=X>=80&&X<=100&&cold>=80&&recov<=100;
+  const blended=simData.coldP*cold+simData.normalP*X+simData.recovP*recov;
+  const delta=blended-target;
+  const ok=Math.abs(delta)<0.05&&valid;
+
+  solvedRtps = valid ? { coldRtp:cold, normalRtp:X, recovRtp:recov } : null;
+
+  document.getElementById('outNormal').textContent  = valid ? X.toFixed(2)+'%' : '—';
+  document.getElementById('outCold').textContent    = valid ? cold.toFixed(2)+'%' : '—';
+  document.getElementById('outRecovery').textContent= valid ? recov.toFixed(2)+'%' : '—';
+  document.getElementById('outColdNote').textContent    = valid ? 'X − '+cs.toFixed(1)+'%' : 'out of range';
+  document.getElementById('outRecoveryNote').textContent= valid ? 'X + '+rs.toFixed(1)+'%' : 'out of range';
+  document.getElementById('mathNote').textContent = valid
+    ? 'X = '+target.toFixed(1)+'% + ('+(simData.coldP*100).toFixed(1)+'% × '+cs.toFixed(1)+'%) − ('+(simData.recovP*100).toFixed(1)+'% × '+rs.toFixed(1)+'%) = '+X.toFixed(2)+'%'
+    : 'Spread too wide — RTPs fall outside valid range.';
+  document.getElementById('blendedRtp').textContent=valid?blended.toFixed(3)+'%':'—';
+  document.getElementById('blendedRtp').className='check-value '+(ok?'ok':'warn');
+  document.getElementById('rtpDelta').textContent=valid?(delta>=0?'+':'')+delta.toFixed(3)+'%':'—';
+  document.getElementById('rtpDelta').className='check-value '+(ok?'ok':'warn');
+  document.getElementById('verdictBox').innerHTML=valid
+    ?'<div class="verdict '+(ok?'ok':'warn')+'">'+(ok
+        ?'Blended RTP = '+blended.toFixed(3)+'% — certifiable. Cold: '+cold.toFixed(2)+'% / Normal: '+X.toFixed(2)+'% / Recovery: '+recov.toFixed(2)+'%'
+        :'Blended deviates '+Math.abs(delta).toFixed(3)+'% from target.')+'</div>'
+    :'<div class="verdict warn">Spread too wide. Reduce Cold or Recovery spread.</div>';
+
+  ['conservative','balanced','aggressive'].forEach(k=>document.getElementById('preset-'+k).classList.remove('active'));
+  drawSessionChart();
+}
+
+function applyPreset(name) {
+  const presets={conservative:{c:1.5,r:1.5},balanced:{c:3.0,r:2.5},aggressive:{c:5.0,r:3.5}};
+  const p=presets[name];
+  document.getElementById('coldSpread').value=p.c;
+  document.getElementById('recovSpread').value=p.r;
+  ['conservative','balanced','aggressive'].forEach(k=>document.getElementById('preset-'+k).classList.remove('active'));
+  document.getElementById('preset-'+name).classList.add('active');
+  onSpreadChange();
+}
+
+function switchTab(name) {
+  ['session','population'].forEach(t => {
+    const btn   = document.getElementById('ctab-'+t);
+    const panel = document.getElementById('tab-'+t);
+    if (btn)   btn.classList.toggle('active',  t===name);
+    if (panel) panel.classList.toggle('visible', t===name);
+  });
+  if (name==='population' && simData) drawPopChart();
+}
+
+function drawSessionChart() {
+  const area = document.getElementById('sessionChartArea');
+
+  if (!simData || !solvedRtps) {
+    area.innerHTML = '<div class="no-solver-note">Set your spread above and confirm the solver shows valid RTPs — the chart will show your exact Cold / Normal / Recovery RTP values on the right axis.</div>';
+    return;
+  }
+
+  const { coldRtp, normalRtp, recovRtp } = solvedRtps;
+  const { avgWin, hitFreq, sessionLen, minSpins, coldTrig, recovTrig } = simData;
+  const len = Math.max(30, Math.round(sessionLen*(0.6+Math.random()*0.8)));
+
+  const netPos=[], rtpVals=[], stateColors=[];
+  let wagered=0, won=0;
+  for (let spin=0; spin<len; spin++) {
+    wagered++;
+    const state = getState(spin, wagered, won, minSpins, coldTrig, recovTrig);
+    netPos.push(parseFloat((won-wagered).toFixed(2)));
+    rtpVals.push(state==='COLD'?coldRtp:state==='RECOVERY'?recovRtp:normalRtp);
+    stateColors.push(state==='COLD'?'rgba(226,75,74,0.85)':state==='RECOVERY'?'rgba(29,158,117,0.85)':'rgba(55,138,221,0.85)');
+    if (Math.random()<hitFreq) won+=avgWin;
+  }
+  const labels = netPos.map((_,i)=>i+1);
+
+  // Only the three solved RTP values appear on the right axis
+  const rtpTicks = [coldRtp, normalRtp, recovRtp].sort((a,b)=>a-b);
+  const rtpMin = Math.min(...rtpTicks) - 0.8;
+  const rtpMax = Math.max(...rtpTicks) + 0.8;
+
+  area.innerHTML = '<div class="chart-wrap"><canvas id="sessionChart"></canvas></div><div class="chart-wrap-sm"><canvas id="stateBarChart"></canvas></div>';
+
+  if (sessionChartInst) { sessionChartInst.destroy(); sessionChartInst=null; }
+  if (stateBarInst) { stateBarInst.destroy(); stateBarInst=null; }
+
+  sessionChartInst = new Chart(document.getElementById('sessionChart'), {
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        { label:'Net position', data:netPos, borderColor:'rgba(37,99,235,0.8)', backgroundColor:'rgba(37,99,235,0.06)', borderWidth:1.5, pointRadius:0, fill:true, tension:0.2, yAxisID:'y1' },
+        { label:'Active RTP', data:rtpVals, borderColor:'rgba(0,0,0,0)', borderWidth:0, pointRadius:3, pointBackgroundColor:stateColors, pointBorderWidth:0, showLine:false, yAxisID:'y2' }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>ctx.datasetIndex===0?'Net: '+ctx.parsed.y.toFixed(1):'RTP: '+ctx.parsed.y.toFixed(2)+'%'}}
+      },
+      scales:{
+        x:{ticks:{font:{size:10},color:'#888',maxTicksLimit:15},grid:{color:'rgba(128,128,128,0.08)'}},
+        y1:{position:'left',title:{display:true,text:'Net position',font:{size:11},color:'#888'},ticks:{font:{size:10},color:'#888'},grid:{color:'rgba(128,128,128,0.08)'}},
+        y2:{
+          position:'right',
+          title:{display:true,text:'Active RTP %',font:{size:11},color:'#888'},
+          min:rtpMin, max:rtpMax,
+          grid:{display:false},
+          ticks:{
+            font:{size:10},color:'#888',
+            // Only show the three solved RTP values
+            callback: v => {
+              for (const t of rtpTicks) {
+                if (Math.abs(v-t)<0.05) return t.toFixed(2)+'%';
+              }
+              return null;
+            },
+            includeBounds:false,
+            autoSkip:false,
+            count: 10
+          },
+          afterBuildTicks: axis => {
+            axis.ticks = rtpTicks.map(v=>({value:v}));
+          }
+        }
+      }
+    }
+  });
+
+  stateBarInst = new Chart(document.getElementById('stateBarChart'),{
+    type:'bar',
+    data:{labels,datasets:[{data:netPos.map(()=>1),backgroundColor:stateColors,borderWidth:0,barPercentage:1,categoryPercentage:1}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false,min:0,max:1}}}
+  });
+}
+
+function drawPopChart() {
+  if (!simData) return;
+  const {depthCold,depthNormal,depthRecov,depthCount,depthBuckets} = simData;
+  const labels=[],coldPcts=[],normPcts=[],recovPcts=[];
+  for (let i=0;i<depthBuckets;i++){
+    if(depthCount[i]<10) continue;
+    labels.push(i+1);
+    const total=depthCount[i];
+    coldPcts.push(parseFloat((depthCold[i]/total*100).toFixed(1)));
+    normPcts.push(parseFloat((depthNormal[i]/total*100).toFixed(1)));
+    recovPcts.push(parseFloat((depthRecov[i]/total*100).toFixed(1)));
+  }
+  if (popDistInst){popDistInst.destroy();popDistInst=null;}
+  popDistInst=new Chart(document.getElementById('popDistChart'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Cold',data:coldPcts,backgroundColor:'rgba(226,75,74,0.75)',borderWidth:0,stack:'s'},
+      {label:'Normal',data:normPcts,backgroundColor:'rgba(55,138,221,0.75)',borderWidth:0,stack:'s'},
+      {label:'Recovery',data:recovPcts,backgroundColor:'rgba(29,158,117,0.75)',borderWidth:0,stack:'s'}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)+'%'}}},
+      scales:{
+        x:{stacked:true,title:{display:true,text:'Spin number',font:{size:11},color:'#888'},ticks:{font:{size:10},color:'#888',maxTicksLimit:20},grid:{color:'rgba(128,128,128,0.06)'}},
+        y:{stacked:true,max:100,title:{display:true,text:'% of players in state',font:{size:11},color:'#888'},ticks:{font:{size:10},color:'#888',callback:v=>v+'%'},grid:{color:'rgba(128,128,128,0.06)'}}
+      }
+    }
+  });
+}
+
+// ── Data source ──────────────────────────────────────────────
+let dataSource = 'synthetic';
+let realWinOdds = null;
+
+function setSource(s) {
+  dataSource = s;
+  document.getElementById('stab-synthetic').classList.toggle('active', s==='synthetic');
+  document.getElementById('stab-real').classList.toggle('active', s==='real');
+  document.getElementById('source-synthetic').style.display = s==='synthetic' ? '' : 'none';
+  document.getElementById('source-real').style.display      = s==='real'      ? '' : 'none';
+  // hide target RTP and volatility sliders for real data — those come from the file
+  document.getElementById('syntheticOnlyParams').style.display = s==='synthetic' ? '' : 'none';
+  const btn = document.getElementById('mainRunBtn');
+  btn.textContent = s==='synthetic' ? 'Simulate 50,000 sessions' : 'Analyse real data';
+  btn.disabled = (s==='real' && !realWinOdds);
+  if (s==='synthetic') updateHitFreq();
+  else document.getElementById('hitFreqNote').textContent = 'Hit frequency and RTP will be read from your uploaded file.';
+}
+
+function mainRun() {
+  if (dataSource==='real' && realWinOdds) runReal();
+  else runSim();
+}
+
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e=>{ e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', ()=>dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e=>{ e.preventDefault(); dropZone.classList.remove('drag'); if(e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]); });
+
+function handleFile(e){ if(e.target.files[0]) processFile(e.target.files[0]); }
+
+function showStatus(msg, type) {
+  const el = document.getElementById('uploadStatus');
+  el.style.display='block'; el.className='upload-status '+type; el.textContent=msg;
+}
+
+function processFile(file) {
+  showStatus('Reading file…','info');
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb   = XLSX.read(e.target.result, {type:'binary'});
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {defval:0});
+      if (!rows.length) { showStatus('File is empty.','error'); return; }
+      const keys   = Object.keys(rows[0]);
+      const winKey = keys.find(k=>k.toLowerCase().replace(/[^a-z]/g,'').includes('winodd')||k.toLowerCase().includes('win'));
+      if (!winKey) { showStatus('Could not find WinOdd column. Found: '+keys.join(', '),'error'); return; }
+      realWinOdds = new Float32Array(rows.length);
+      for (let i=0;i<rows.length;i++) realWinOdds[i]=parseFloat(rows[i][winKey])||0;
+      showStatus('✓  '+file.name+'  —  '+rows.length.toLocaleString()+' rounds loaded  |  WinOdd column: "'+winKey+'"','ok');
+      document.getElementById('mainRunBtn').disabled=false;
+    } catch(err){ showStatus('Error: '+err.message,'error'); }
+  };
+  reader.readAsBinaryString(file);
+}
+
+function runReal() {
+  const targetRtp  = parseFloat(document.getElementById('targetRtp').value)/100;
+  const sessionLen = parseInt(document.getElementById('sessionLen').value);
+  const minSpins   = parseInt(document.getElementById('minSpins').value);
+  const coldTrig   = parseFloat(document.getElementById('coldTrigger').value)/100;
+  const recovTrig  = parseFloat(document.getElementById('recoveryTrigger').value)/100;
+  const depthBuckets=120;
+  const wins=realWinOdds, totalRounds=wins.length;
+  const SESSIONS=Math.floor(totalRounds/sessionLen);
+  if (SESSIONS<10){ showStatus('Not enough rounds for session length '+sessionLen+'. Upload more data or reduce session length.','error'); return; }
+
+  let coldSpins=0,normalSpins=0,recovSpins=0,totalSpins=0,bustOuts=0,totalWon=0,totalWins=0;
+  const depthCold=new Float32Array(depthBuckets),depthNormal=new Float32Array(depthBuckets),depthRecov=new Float32Array(depthBuckets),depthCount=new Float32Array(depthBuckets);
+
+  for (let i=0;i<totalRounds;i++){ if(wins[i]>0){totalWon+=wins[i];totalWins++;} }
+  const hitFreq=totalWins/totalRounds;
+  const avgWin=totalWins>0?totalWon/totalWins:1;
+  const observedRtp=totalWon/totalRounds;
+
+  for (let s=0;s<SESSIONS;s++){
+    const start=s*sessionLen; let wagered=0,won=0;
+    for (let spin=0;spin<sessionLen;spin++){
+      wagered++;totalSpins++;
+      const state=getState(spin,wagered,won,minSpins,coldTrig,recovTrig);
+      if(state==='COLD'){coldSpins++;if(spin<depthBuckets){depthCold[spin]++;depthCount[spin]++;}}
+      else if(state==='RECOVERY'){recovSpins++;if(spin<depthBuckets){depthRecov[spin]++;depthCount[spin]++;}}
+      else{normalSpins++;if(spin<depthBuckets){depthNormal[spin]++;depthCount[spin]++;}}
+      won+=wins[start+spin];
+    }
+    if(won<wagered*0.5) bustOuts++;
+  }
+
+  const coldP=coldSpins/totalSpins,normalP=normalSpins/totalSpins,recovP=recovSpins/totalSpins;
+  document.getElementById('hitFreqNote').textContent='From real data — Hit freq: '+(hitFreq*100).toFixed(1)+'%   |   Avg win: '+avgWin.toFixed(2)+'×   |   Observed RTP: '+(observedRtp*100).toFixed(2)+'%';
+  showStatus('✓ Analysis complete — '+SESSIONS.toLocaleString()+' sessions  |  Observed RTP: '+(observedRtp*100).toFixed(2)+'%','ok');
+
+  simData={coldP,normalP,recovP,totalSpins,SESSIONS,bustOuts,targetRtp:observedRtp,avgWin,hitFreq,sessionLen,minSpins,coldTrig,recovTrig,depthCold,depthNormal,depthRecov,depthCount,depthBuckets,fromReal:true};
+  populateResults(coldP,normalP,recovP,coldSpins,normalSpins,recovSpins,bustOuts,SESSIONS,observedRtp);
+}
+
+function populateResults(coldP,normalP,recovP,coldSpins,normalSpins,recovSpins,bustOuts,SESSIONS,displayRtp){
+  document.getElementById('coldPct').textContent=(coldP*100).toFixed(1)+'%';
+  document.getElementById('normalPct').textContent=(normalP*100).toFixed(1)+'%';
+  document.getElementById('recoveryPct').textContent=(recovP*100).toFixed(1)+'%';
+  document.getElementById('coldSpins').textContent=Math.round(coldSpins/SESSIONS)+' spins/session avg';
+  document.getElementById('normalSpins').textContent=Math.round(normalSpins/SESSIONS)+' spins/session avg';
+  document.getElementById('recoverySpins').textContent=Math.round(recovSpins/SESSIONS)+' spins/session avg';
+  document.getElementById('barCold').style.width=(coldP*100).toFixed(1)+'%';
+  document.getElementById('barCold').textContent=coldP>0.04?(coldP*100).toFixed(0)+'%':'';
+  document.getElementById('barNormal').style.width=(normalP*100).toFixed(1)+'%';
+  document.getElementById('barNormal').textContent=(normalP*100).toFixed(0)+'%';
+  document.getElementById('barRecovery').style.width=(recovP*100).toFixed(1)+'%';
+  document.getElementById('barRecovery').textContent=recovP>0.04?(recovP*100).toFixed(0)+'%':'';
+  document.getElementById('bustOut').textContent=(bustOuts/SESSIONS*100).toFixed(1)+'%';
+  document.getElementById('targetRtpDisplay').textContent=(displayRtp*100).toFixed(2)+'%';
+  document.getElementById('results').style.display='block';
+
+  // show recommendation panel only for real data uploads
+  if (simData && simData.fromReal) {
+    renderRecommendation(displayRtp, coldP, normalP, recovP);
+  } else {
+    document.getElementById('recommendationPanel').style.display='none';
+  }
+
+  solvedRtps=null; onSpreadChange();
+  if(document.getElementById('tab-population').classList.contains('visible')) drawPopChart();
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ── Auto recommendation ───────────────────────────────────────
+function renderRecommendation(observedRtp, coldP, normalP, recovP) {
+  const panel  = document.getElementById('recommendationPanel');
+  const target = observedRtp * 100;
+  const profiles = [
+    { key:'c', tag:'Conservative', cs:1.5, rs:1.5,
+      reg:'Low detectability risk — ±1.5% spread is within normal session variance. Passes most session-sequence audits in UKGC and MGA markets.', regClass:'low' },
+    { key:'b', tag:'Balanced', cs:3.0, rs:2.5,
+      reg:'Medium risk — statistically detectable with 50k+ spin datasets. Recommended as platform-side feature with operator disclosure.', regClass:'mid' },
+    { key:'a', tag:'Aggressive', cs:5.0, rs:3.5,
+      reg:'Higher risk — detectable with chi-square interval testing. Requires platform-side architecture and explicit regulatory disclosure in all markets.', regClass:'high' }
+  ];
+
+  let html = `
+    <div class="rec-section-label">Recommended RTP configuration — based on your file</div>
+    <div class="rec-summary">
+      Observed RTP: <strong>${target.toFixed(2)}%</strong> &nbsp;|&nbsp;
+      P cold: <strong>${(coldP*100).toFixed(1)}%</strong> &nbsp;/&nbsp;
+      P normal: <strong>${(normalP*100).toFixed(1)}%</strong> &nbsp;/&nbsp;
+      P recovery: <strong>${(recovP*100).toFixed(1)}%</strong><br>
+      All profiles below maintain a blended RTP of exactly <strong>${target.toFixed(2)}%</strong> using your real population split. Click any profile to apply it to the spread tuner.
+    </div>
+    <div class="rec-profiles">`;
+
+  for (const p of profiles) {
+    const X      = target + coldP*p.cs - recovP*p.rs;
+    const cold   = X - p.cs;
+    const recov  = X + p.rs;
+    const blended = coldP*cold + normalP*X + recovP*recov;
+    const delta   = blended - target;
+    const valid   = X>=80 && X<=100 && cold>=80 && recov<=100;
+    html += `
+      <div class="rec-card ${p.key}" onclick="applyProfileFromRec(${p.cs},${p.rs})">
+        <span class="rec-tag ${p.key}">${p.tag}</span>
+        <div class="rec-profile-name">Spread: Cold −${p.cs}% / Recovery +${p.rs}%</div>
+        ${valid ? `
+        <div class="rec-rtp-row"><span class="rec-rtp-label">Cold RTP</span><span class="rec-rtp-val cold">${cold.toFixed(2)}%</span></div>
+        <div class="rec-rtp-row"><span class="rec-rtp-label">Normal RTP</span><span class="rec-rtp-val normal">${X.toFixed(2)}%</span></div>
+        <div class="rec-rtp-row"><span class="rec-rtp-label">Recovery RTP</span><span class="rec-rtp-val recovery">${recov.toFixed(2)}%</span></div>
+        <div class="rec-blend-row">
+          <span class="rec-blend-label">Blended check</span>
+          <span class="rec-blend-val ok">${blended.toFixed(3)}% &nbsp;Δ ${delta>=0?'+':''}${delta.toFixed(3)}%</span>
+        </div>` : `<div style="font-size:12px;color:var(--cold);margin-top:8px;">Not achievable — spread too wide for this population split.</div>`}
+        <div class="rec-reg-note ${p.regClass}">${p.reg}</div>
+      </div>`;
+  }
+  html += `</div>`;
+  panel.innerHTML = html;
+  panel.style.display = 'block';
+}
+
+function applyProfileFromRec(cs, rs) {
+  document.getElementById('coldSpread').value  = cs;
+  document.getElementById('recovSpread').value = rs;
+  ['conservative','balanced','aggressive'].forEach(k=>document.getElementById('preset-'+k).classList.remove('active'));
+  onSpreadChange();
+  document.querySelector('.spread-panel').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+updateHitFreq();
+</script>
+</body>
+</html>
